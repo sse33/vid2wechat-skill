@@ -111,6 +111,7 @@ def cmd_init_config(args: argparse.Namespace) -> None:
     updates: dict[str, str] = {}
     field_map = {
         "gemini_backend": "GEMINI_BACKEND",
+        "gemini_model": "GEMINI_ANALYSIS_MODEL",
         "gemini_proxy": "GEMINI_PROXY",
         "search_source": "SEARCH_SOURCE",
         "search_prefix": "SEARCH_SOURCE_PREFIX",
@@ -901,6 +902,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_cfg.add_argument("--force", action="store_true", help="覆盖重置为默认模板（慎用）")
     p_cfg.add_argument("--gemini-backend", choices=["auto", "agy", "gemini-cli", "api"], help="设置 GEMINI_BACKEND")
+    p_cfg.add_argument("--gemini-model", help="可选覆盖多模态分析模型 GEMINI_ANALYSIS_MODEL（留空则使用 CLI 默认模型）")
     p_cfg.add_argument("--gemini-proxy", help="设置 GEMINI_PROXY")
     p_cfg.add_argument("--search-source", choices=["youtube", "bilibili", "custom", "direct"], help="设置 SEARCH_SOURCE")
     p_cfg.add_argument("--search-prefix", help="设置 SEARCH_SOURCE_PREFIX（用于 custom 搜索源）")

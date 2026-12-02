@@ -283,21 +283,21 @@ def analyze_media_with_gemini(
         agy_bin = caps.agy_bin
         if not agy_bin:
             raise GeminiAuthError("已指定 backend=agy，但本机未找到 agy 命令。")
-        eff_model = model or cfg.analysis_model or DEFAULT_AGY_ANALYSIS_MODEL
+        eff_model = (model or cfg.analysis_model or DEFAULT_AGY_ANALYSIS_MODEL).strip()
         print("正在启动本地 agy CLI 进行音视频多模态深度分析...")
         print(f"  后端引擎 : agy ({agy_bin})")
-        print(f"  调用模型 : {eff_model}")
+        print(f"  调用模型 : {eff_model or '(agy 本机默认模型)'}")
         cmd = [
             str(agy_bin),
             "-p",
             prompt,
-            "--model",
-            eff_model,
             "--mode",
             "plan",
             "--print-timeout",
             f"{timeout_sec}s",
         ]
+        if eff_model:
+            cmd.extend(["--model", eff_model])
         try:
             proc = subprocess.run(
                 cmd,
@@ -317,10 +317,10 @@ def analyze_media_with_gemini(
             err_msg = stderr or stdout or f"退出码 {proc.returncode}"
             if "RESOURCE_EXHAUSTED" in err_msg or "quota reached" in err_msg:
                 raise RuntimeError(
-                    f"模型 {eff_model} 触发配额上限 (429 RESOURCE_EXHAUSTED)。\n错误详情：{err_msg}"
+                    f"模型 {eff_model or 'agy-default'} 触发配额上限 (429 RESOURCE_EXHAUSTED)。\n错误详情：{err_msg}"
                 )
             raise RuntimeError(f"agy CLI 分析执行失败 (code {proc.returncode}):\n{err_msg}")
-        return _clean_markdown_output(stdout), "agy", eff_model
+        return _clean_markdown_output(stdout), "agy", (eff_model or "agy-default")
 
     if chosen_backend == "gemini-cli":
         gemini_bin = caps.gemini_cli_bin
@@ -465,7 +465,11 @@ def generate_cover_image_with_gemini(
         agy_bin = caps.agy_bin
         if not agy_bin:
             raise GeminiAuthError("已指定 backend=agy，但本机未找到 agy 命令。")
-        eff_model = model or DEFAULT_AGY_COVER_MODEL
+        eff_model = (
+            model
+            or os.environ.get("GEMINI_AGY_COVER_MODEL", "").strip()
+            or DEFAULT_AGY_COVER_MODEL
+        ).strip()
         ref_note = ""
         if reference_image and reference_image.is_file():
             ref_note = (
@@ -479,16 +483,16 @@ def generate_cover_image_with_gemini(
         )
         print("正在通过本地 agy CLI 启动 image-generator 生成封面底稿...")
         print(f"  后端引擎 : agy ({agy_bin})")
-        print(f"  调度模型 : {eff_model}")
+        print(f"  调度模型 : {eff_model or '(agy 本机默认模型)'}")
         cmd = [
             str(agy_bin),
             "-p",
             prompt,
-            "--model",
-            eff_model,
             "--print-timeout",
             f"{timeout_sec}s",
         ]
+        if eff_model:
+            cmd.extend(["--model", eff_model])
         try:
             proc = subprocess.run(
                 cmd,
@@ -516,7 +520,7 @@ def generate_cover_image_with_gemini(
             raise FileNotFoundError(f"未能从 agy 输出中定位生成图片路径：\n{stdout}\n{stderr}")
         if gen_img.resolve() != dest_path.resolve():
             shutil.copy2(gen_img, dest_path)
-        return dest_path, "agy", eff_model
+        return dest_path, "agy", (eff_model or "agy-default")
 
     if chosen_backend == "api":
         if not cfg.api_key:

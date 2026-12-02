@@ -24,8 +24,8 @@ def get_global_config_env() -> Path:
 DEFAULT_SEARCH_SOURCE = "youtube"
 DEFAULT_API_ANALYSIS_MODEL = "gemini-2.5-pro"
 DEFAULT_API_IMAGE_MODEL = "gemini-3.1-flash-image-preview"
-DEFAULT_AGY_ANALYSIS_MODEL = "gemini-4-argon-low"
-DEFAULT_AGY_COVER_MODEL = "gemini-3.8-flash-low"
+DEFAULT_AGY_ANALYSIS_MODEL = ""
+DEFAULT_AGY_COVER_MODEL = ""
 
 
 def detect_skill_root() -> Path:
