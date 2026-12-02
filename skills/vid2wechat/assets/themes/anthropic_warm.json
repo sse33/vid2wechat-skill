@@ -1,0 +1,22 @@
+{
+  "name": "anthropic_warm",
+  "label": "Anthropic 暖羊皮纸与赤陶棕（深度人文访谈风）",
+  "colors": {
+    "accent": "#c96442",
+    "strong": "#b54926",
+    "quote_strong": "#9e3d1e",
+    "heading": "#191918",
+    "body_text": "#2b2b2b",
+    "muted_text": "#5c564e",
+    "quote_text": "#4a453e",
+    "banner_bg": "#faf7f2",
+    "banner_border": "#ebe3d5",
+    "quote_bg": "#f8f5ef",
+    "code_bg": "#f3efe8",
+    "code_text": "#8a5a44",
+    "footer_bg": "#f6f2ea",
+    "footer_border": "#e5dccb",
+    "divider": "#e5ddd0",
+    "h2_border": "#eae3d7"
+  }
+}

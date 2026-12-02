@@ -1,0 +1,22 @@
+{
+  "name": "tech_clean",
+  "label": "极简科技深蓝（技术解析与工程复盘风）",
+  "colors": {
+    "accent": "#2563eb",
+    "strong": "#1d4ed8",
+    "quote_strong": "#1e40af",
+    "heading": "#0f172a",
+    "body_text": "#1e293b",
+    "muted_text": "#475569",
+    "quote_text": "#334155",
+    "banner_bg": "#f8fafc",
+    "banner_border": "#e2e8f0",
+    "quote_bg": "#f1f5f9",
+    "code_bg": "#eff6ff",
+    "code_text": "#1d4ed8",
+    "footer_bg": "#f8fafc",
+    "footer_border": "#cbd5e1",
+    "divider": "#cbd5e1",
+    "h2_border": "#e2e8f0"
+  }
+}

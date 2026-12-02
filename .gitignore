@@ -1,0 +1,9 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Secrets & OS
+.env
+.env.local
+.DS_Store
