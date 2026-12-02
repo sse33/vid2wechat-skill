@@ -315,11 +315,15 @@ def analyze_media_with_gemini(
         stderr = proc.stderr.strip()
         if proc.returncode != 0 or not stdout:
             err_msg = stderr or stdout or f"退出码 {proc.returncode}"
-            if "RESOURCE_EXHAUSTED" in err_msg or "quota reached" in err_msg:
+            if _is_quota_exhausted_text(err_msg):
                 raise RuntimeError(
                     f"模型 {eff_model or 'agy-default'} 触发配额上限 (429 RESOURCE_EXHAUSTED)。\n错误详情：{err_msg}"
                 )
             raise RuntimeError(f"agy CLI 分析执行失败 (code {proc.returncode}):\n{err_msg}")
+        if _is_quota_exhausted_text(stdout) and "# " not in stdout:
+            raise RuntimeError(
+                f"模型 {eff_model or 'agy-default'} 触发配额上限 (agy 返回码 0 但未产出分析报告)：\n{stdout[:1200]}"
+            )
         return _clean_markdown_output(stdout), "agy", (eff_model or "agy-default")
 
     if chosen_backend == "gemini-cli":
@@ -423,21 +427,67 @@ def analyze_media_with_gemini(
     raise ValueError(f"不支持的 GEMINI_BACKEND 值：{chosen_backend}（可选：auto / agy / gemini-cli / api）")
 
 
-def _find_agy_generated_image(stdout: str) -> Path | None:
+_QUOTA_PATTERNS = (
+    "resource_exhausted",
+    "quota_exhausted",
+    "rate_limit_exceeded",
+    "quota reached",
+    "http 429",
+    "429 ",
+    "配额上限",
+    "配额耗尽",
+    "达到配额",
+    "未生成图片",
+    "已完成 0 张",
+    "已完成0张",
+)
+
+
+def _is_quota_exhausted_text(text: str) -> bool:
+    low = (text or "").lower()
+    return any(pat in low for pat in _QUOTA_PATTERNS)
+
+
+def _find_agy_generated_image(
+    stdout: str,
+    *,
+    min_mtime: float = 0.0,
+    exclude_paths: set[Path] | None = None,
+) -> Path | None:
+    """定位本次 agy 调用新生成的图片文件（严格校验 mtime >= min_mtime，绝不复用历史会话旧图）。"""
+    excluded = {p.resolve() for p in (exclude_paths or set()) if p}
+    cutoff = (min_mtime - 2.0) if min_mtime > 0 else 0.0
+
+    def _is_fresh_output(p: Path) -> bool:
+        if not p.is_file():
+            return False
+        try:
+            resolved = p.resolve()
+            if resolved in excluded:
+                return False
+            if cutoff > 0 and p.stat().st_mtime < cutoff:
+                return False
+            return True
+        except OSError:
+            return False
+
     matches = re.findall(r"(/[^\s`\*\"\'\)]+\.(?:jpg|jpeg|png))", stdout)
     for m in reversed(matches):
         p = Path(m)
-        if p.is_file():
+        if _is_fresh_output(p):
             return p
+
     cli_brain = Path.home() / ".gemini" / "antigravity-cli" / "brain"
     if cli_brain.is_dir():
-        recent_images = sorted(
-            [f for ext in ("*.jpg", "*.jpeg", "*.png") for f in cli_brain.rglob(ext)],
-            key=lambda x: x.stat().st_mtime,
-            reverse=True,
-        )
-        if recent_images:
-            return recent_images[0]
+        fresh_images = [
+            f
+            for ext in ("*.jpg", "*.jpeg", "*.png")
+            for f in cli_brain.rglob(ext)
+            if _is_fresh_output(f)
+        ]
+        if fresh_images:
+            fresh_images.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+            return fresh_images[0]
     return None
 
 
@@ -493,6 +543,7 @@ def generate_cover_image_with_gemini(
         ]
         if eff_model:
             cmd.extend(["--model", eff_model])
+        started_at = time.time()
         try:
             proc = subprocess.run(
                 cmd,
@@ -506,18 +557,31 @@ def generate_cover_image_with_gemini(
 
         stdout = proc.stdout.strip()
         stderr = proc.stderr.strip()
+        combined = "\n".join(part for part in (stdout, stderr) if part).strip()
+
         if proc.returncode != 0:
             err_msg = stderr or stdout or f"退出码 {proc.returncode}"
-            if "RESOURCE_EXHAUSTED" in err_msg or "quota reached" in err_msg or "429" in err_msg:
+            if _is_quota_exhausted_text(err_msg):
                 raise RuntimeError(
                     f"生图模型触发配额上限 (429 QUOTA_EXHAUSTED)。\n错误详情：{err_msg}\n"
                     "请遵照防限流护栏停止重试，等待滚动配额重置。"
                 )
             raise RuntimeError(f"agy 生图执行失败 (code {proc.returncode}):\n{err_msg}")
 
-        gen_img = _find_agy_generated_image(stdout)
+        excluded = {dest_path}
+        if reference_image:
+            excluded.add(reference_image)
+        gen_img = _find_agy_generated_image(stdout, min_mtime=started_at, exclude_paths=excluded)
         if not gen_img or not gen_img.is_file():
-            raise FileNotFoundError(f"未能从 agy 输出中定位生成图片路径：\n{stdout}\n{stderr}")
+            if _is_quota_exhausted_text(combined):
+                raise RuntimeError(
+                    f"生图模型触发配额上限 (429 QUOTA_EXHAUSTED；agy 返回码 0 但未生成新图片)。\n"
+                    f"原始反馈：\n{combined[:1200]}\n"
+                    "请遵照防限流护栏停止重试，等待滚动配额重置后再执行 gen-cover。"
+                )
+            raise FileNotFoundError(
+                f"本次 agy 生图未产出新图片（已启用时间围栏，拒绝复用历史旧图）：\n{combined[:1200]}"
+            )
         if gen_img.resolve() != dest_path.resolve():
             shutil.copy2(gen_img, dest_path)
         return dest_path, "agy", (eff_model or "agy-default")
