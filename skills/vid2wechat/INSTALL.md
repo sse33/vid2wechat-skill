@@ -25,7 +25,9 @@ npx skills add sse33/vid2wechat-skill -g -y
 # 仅安装到单个工具（避免覆盖本机其他工具目录，例如仅装 Claude Code）
 npx skills add sse33/vid2wechat-skill -a claude-code -g -y
 ```
-> **已知兼容说明**：使用 `-g -y` 全局安装时，`npx skills` 对 `PromptScript` 目标可能报安装错误，属第三方工具目录兼容问题，不影响 Claude Code、Codex、Antigravity、Cursor 的正常安装与使用。
+> **已知兼容与多工具版本说明**：
+> - 使用 `-g -y` 全局安装时，`npx skills` 对 `PromptScript` 目标可能报安装错误，属第三方工具目录兼容问题，不影响 Claude Code、Codex、Antigravity、Cursor 的正常安装与使用；
+> - 若使用 `-a claude-code -g -y` 仅更新单个工具，会把 `~/.claude/skills/vid2wechat` 写为独立拷贝，而 `~/.agents/skills/vid2wechat`（供 Codex 等其他工具使用）会停留在旧版。**日常升级建议优先执行不带 `-a` 的 `npx skills add sse33/vid2wechat-skill -g -y`，保证本机全部 AI 工具版本一致。**
 
 ### 方式 B：离线压缩包 / 本地文件夹一键安装
 ```bash

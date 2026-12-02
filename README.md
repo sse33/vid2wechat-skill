@@ -7,14 +7,16 @@
 ## 一键在线安装（推荐 · 非交互参数免卡住）
 
 ```bash
-# 全局非交互安装或更新到最新版（不覆盖 ~/.config/vid2wechat/.env 与隔离 venv 缓存）
+# 全局非交互安装或同步更新本机全部 AI 工具（推荐，不覆盖 ~/.config/vid2wechat/.env 与隔离 venv 缓存）
 npx skills add sse33/vid2wechat-skill -g -y
 
-# 仅安装到单个工具（避免覆盖本机其他已安装工具目录，如仅装 Claude Code）
+# 仅安装/更新单个工具（注意：会把该工具目录写为独立拷贝，~/.agents/skills/ 下其他工具仍停留在旧版）
 npx skills add sse33/vid2wechat-skill -a claude-code -g -y
 ```
 
-> **已知说明**：使用 `-g -y` 全局安装时，`npx skills` 若在 `PromptScript` 目录报错属该工具兼容问题，不影响 Claude Code / Codex / Antigravity / Cursor 的正常安装与运行。
+> **已知说明**：
+> - 使用 `-g -y` 全局安装时，`npx skills` 若在 `PromptScript` 目录报错属该工具兼容问题，不影响 Claude Code / Codex / Antigravity / Cursor 的正常安装与运行；
+> - 日常升级推荐直接跑 `npx skills add sse33/vid2wechat-skill -g -y` 保持多工具版本同步，避免 `-a` 单工具更新导致不同工具版本不一致。
 
 ### 对话式安装话术（直接发给 Codex / Claude Code / Antigravity）
 

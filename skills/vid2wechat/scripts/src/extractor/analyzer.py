@@ -46,9 +46,26 @@ def build_analysis_prompt(case_dir: Path, case_meta: dict, workdir: Path | None 
     article_path = raw_dir / "article_text.txt"
     clues_path = raw_dir / "clues" / "clues_summary.json"
 
+    dur_sec = int(case_meta.get("duration_sec") or 0)
+    if dur_sec <= 0 and (raw_dir / "source_info.json").is_file():
+        try:
+            s_info = json.loads((raw_dir / "source_info.json").read_text(encoding="utf-8"))
+            dur_sec = int(s_info.get("duration_sec") or 0)
+        except Exception:
+            dur_sec = 0
+    dur_fmt = f"{dur_sec // 3600:02d}:{(dur_sec % 3600) // 60:02d}:{dur_sec % 60:02d}" if dur_sec >= 3600 else (
+        f"{dur_sec // 60:02d}:{dur_sec % 60:02d}" if dur_sec > 0 else ""
+    )
+
     context_hints = [f"- 主要音视频文件：`{media_rel}`（请完整收听/观看原始音视频）"]
+    if dur_fmt:
+        context_hints.append(f"- 经 ffprobe 实测的原片真实总时长：**`{dur_fmt}`（{dur_sec} 秒）**（标注章节时间轴时严禁压缩或偏离该真实总时长）")
     if transcript_path.is_file():
-        context_hints.append(f"- 官方字幕/逐字稿：`{_rel(transcript_path)}`")
+        context_hints.append(f"- 官方字幕/逐字稿：`{_rel(transcript_path)}`（请以此字幕中的真实时间戳为准校对章节时间轴与原话）")
+    else:
+        context_hints.append(
+            "- **【无字幕告警】**：本次未获取到带时间戳的官方字幕文件。纯音频估算时间轴易产生漂移，请在报告开头如实标注「时间戳为音频估算值，抽帧前需用 `--scene`/`--every` 或补拉字幕校准」，且第四节视觉线索须明确区分「口播提及」而非直接看到的画面。"
+        )
     if article_path.is_file():
         context_hints.append(f"- 中文对照节选文本：`{_rel(article_path)}`")
     if clues_path.is_file():
@@ -137,6 +154,11 @@ def run_multimodal_analysis(
             return pre_dest
 
     prompt = build_analysis_prompt(case_dir, case_meta, workdir=eff_workdir)
+    if not (raw_dir / "source_transcript.txt").is_file():
+        print(
+            "[WARN] 未检测到 raw/source_transcript.txt（可能无字幕或遭遇限流）。\n"
+            "       本次 analyze 将基于音频轨分析，时间轴可能存在估算偏差；抽帧前建议补拉字幕（extract --subs-only）或使用 extract-frames --scene/--every 校准画面。"
+        )
     extra_files = [
         ("官方字幕/逐字稿", raw_dir / "source_transcript.txt"),
         ("中文对照节选", raw_dir / "article_text.txt"),

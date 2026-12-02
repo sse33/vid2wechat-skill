@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from src.extractor.wechat_mp import extract_audio_mp3
@@ -289,11 +290,27 @@ def extract_public_media(
     mp3_path = raw_dir / "wx_audio.mp3"
     full_mp3_cache = raw_dir / "wx_audio_full.mp3"
 
-    # 字幕参数：仅当本地尚无全量字幕缓存时才向 YouTube 请求字幕，避免连续分期触发 HTTP 429
+    # 字幕策略：仅请求主语言（优先原生 en / zh，避免同时拉 en+zh-Hans 触发 YouTube 429 限流），并加 --sleep-subtitles 缓速
+    avail_manual = set((info.get("subtitles") or {}).keys())
+    avail_auto = set((info.get("automatic_captions") or {}).keys())
+    has_any_subs = bool(avail_manual or avail_auto)
+    if any(k.startswith("en") for k in avail_manual):
+        sub_lang = "en"
+        sub_mode_flags = ["--write-subs"]
+    elif any(k.startswith("zh") for k in avail_manual):
+        sub_lang = "zh-Hans,zh"
+        sub_mode_flags = ["--write-subs"]
+    elif any(k.startswith("en") for k in avail_auto):
+        sub_lang = "en"
+        sub_mode_flags = ["--write-auto-subs"]
+    else:
+        sub_lang = "en,zh-Hans"
+        sub_mode_flags = ["--write-subs", "--write-auto-subs"]
+
     sub_args = (
         []
         if cached_vtt is not None
-        else ["--write-subs", "--write-auto-subs", "--sub-langs", "en,zh-Hans"]
+        else [*sub_mode_flags, "--sub-langs", sub_lang, "--sleep-subtitles", "2"]
     )
     # 远端切片抗断流与并发分片加速参数
     network_hardening_args = [
@@ -407,8 +424,27 @@ def extract_public_media(
             extract_audio_mp3(raw_audio, mp3_path)
             raw_audio.unlink(missing_ok=True)
 
-    # 整理并持久缓存全量字幕文件（raw/full_course.en.vtt），再按目标区间裁剪生成 source_transcript.txt
+    # 整理并持久缓存全量字幕文件（raw/full_course.en.vtt），若遇 YouTube 429 限流漏拉则自动延时重试 1 次并给显式告警
     sub_files = sorted(list(raw_dir.glob("yt_*.vtt")) + list(raw_dir.glob("yt_*.srt")))
+    if not sub_files and cached_vtt is None and has_any_subs and not subs_only:
+        print("[WARN] 首次拉流未获取到字幕（可能遭遇 YouTube HTTP 429 限流），等待 4 秒后自动重试补拉字幕 1 次...")
+        time.sleep(4)
+        retry_sub_cmd = [
+            *base_cmd,
+            "--ignore-errors",
+            "--skip-download",
+            *sub_mode_flags,
+            "--sub-langs",
+            sub_lang,
+            "--sub-format",
+            "vtt/best",
+            "-o",
+            str(raw_dir / "yt_subs_retry.%(ext)s"),
+            source_url,
+        ]
+        subprocess.run(retry_sub_cmd, check=False)
+        sub_files = sorted(list(raw_dir.glob("yt_*.vtt")) + list(raw_dir.glob("yt_*.srt")))
+
     if sub_files:
         if cached_vtt is None:
             cached_vtt = raw_dir / "full_course.en.vtt"
@@ -416,11 +452,18 @@ def extract_public_media(
         for sf in sub_files:
             sf.unlink(missing_ok=True)
 
+    subtitle_warning = ""
     transcript_path: Path | None = None
     if cached_vtt and cached_vtt.is_file():
         transcript_text = _vtt_to_timestamped_text(cached_vtt, section_range=sec_range)
         transcript_path = raw_dir / "source_transcript.txt"
         transcript_path.write_text(transcript_text, encoding="utf-8")
+    elif has_any_subs:
+        subtitle_warning = (
+            "官方字幕拉取失败（可能遭遇 YouTube HTTP 429 限流），未生成 raw/source_transcript.txt。"
+            "后续 analyze 仅听音频时可能出现时间戳漂移，抽帧前建议重试 `extract --subs-only` 补拉字幕或用 `extract-frames --scene/--every` 校准画面。"
+        )
+        print(f"[WARN] {subtitle_warning}")
 
     # 若尚无公众号基线文本 article_text.txt，则用原片简介与章节生成基线说明
     article_txt = raw_dir / "article_text.txt"
@@ -442,6 +485,9 @@ def extract_public_media(
     if download_sections:
         source_summary["download_sections"] = download_sections
 
+    if subtitle_warning:
+        source_summary["subtitle_warning"] = subtitle_warning
+
     (raw_dir / "source_info.json").write_text(
         json.dumps(source_summary, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
@@ -453,6 +499,7 @@ def extract_public_media(
         "mp4_path": str(mp4_path) if mp4_path.is_file() else "",
         "mp3_path": str(mp3_path) if mp3_path.is_file() else "",
         "transcript_path": str(transcript_path) if transcript_path else "",
+        "subtitle_warning": subtitle_warning,
     }
 
 
