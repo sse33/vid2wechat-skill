@@ -117,12 +117,12 @@ def _format_search_unavailable_guidance(source: str, detail: str = "") -> str:
 
 def _build_ytdlp_base_cmd(
     proxy: str = "",
-    cookies_from_browser: str = "",
+    cookies_file: str = "",
     workdir: Path | None = None,
 ) -> list[str]:
     load_env_cascade(workdir=workdir)
     eff_proxy = proxy or os.environ.get("YTDLP_PROXY", "").strip()
-    eff_cookies = cookies_from_browser or os.environ.get("YTDLP_COOKIES_FROM_BROWSER", "").strip()
+    eff_cookies = cookies_file or os.environ.get("YTDLP_COOKIES_FILE", "").strip()
 
     cmd = [sys.executable, "-m", "yt_dlp", "--no-warnings"]
     node_bin = _find_node_runtime()
@@ -131,7 +131,7 @@ def _build_ytdlp_base_cmd(
     if eff_proxy:
         cmd.extend(["--proxy", eff_proxy])
     if eff_cookies:
-        cmd.extend(["--cookies-from-browser", eff_cookies])
+        cmd.extend(["--cookies", eff_cookies])
     return cmd
 
 
@@ -172,18 +172,24 @@ def _run_custom_search_cmd(
     query: str,
     limit: int,
 ) -> list[dict]:
-    """执行用户自定义的外部搜索命令（JSON stdout 协议）。
+    """执行用户自定义的外部搜索命令（安全参数数组模式 shell=False，JSON stdout 协议）。
 
-    命令模板支持 {query}（自动 shell 转义）和 {limit}，并同步注入环境变量
-    VID2WECHAT_SEARCH_QUERY 与 VID2WECHAT_SEARCH_LIMIT。
+    命令模板支持 {query} 和 {limit} 占位符（按参数切分替换，不经 Shell 解释以杜绝注入），
+    并同步注入环境变量 VID2WECHAT_SEARCH_QUERY 与 VID2WECHAT_SEARCH_LIMIT。
     """
-    rendered = cmd_template.replace("{query}", shlex.quote(query)).replace("{limit}", str(limit))
+    tokens = shlex.split(cmd_template)
+    if not tokens:
+        raise SearchSourceUnavailableError("SEARCH_CUSTOM_CMD 不能为空")
+    argv = [
+        tok.replace("{query}", query).replace("{limit}", str(limit))
+        for tok in tokens
+    ]
     env = os.environ.copy()
     env["VID2WECHAT_SEARCH_QUERY"] = query
     env["VID2WECHAT_SEARCH_LIMIT"] = str(limit)
     proc = subprocess.run(
-        rendered,
-        shell=True,
+        argv,
+        shell=False,
         check=False,
         capture_output=True,
         text=True,
@@ -219,7 +225,7 @@ def search_public_videos(
     exclude_live: bool = True,
     enrich_top: int = 0,
     proxy: str = "",
-    cookies_from_browser: str = "",
+    cookies_file: str = "",
     source: str = "",
     workdir: Path | None = None,
 ) -> list[VideoSearchResult]:
@@ -247,7 +253,7 @@ def search_public_videos(
 
     base_cmd = _build_ytdlp_base_cmd(
         proxy=eff_proxy,
-        cookies_from_browser=cookies_from_browser,
+        cookies_file=cookies_file,
         workdir=workdir,
     )
     seen_ids: set[str] = set()

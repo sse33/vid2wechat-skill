@@ -138,13 +138,11 @@ def _format_missing_gemini_help(purpose: str) -> str:
         f"当前任务（{purpose}）必须使用 Gemini 模型，但未检测到可用的 Gemini 账号认证。\n"
         "请任选其一完成配置后重试：\n"
         "  方式 1（首选 · 免 Key，一次登录同时覆盖多模态分析与封面生图）：\n"
-        "    - 安装 Antigravity CLI (agy)：\n"
-        "        macOS / Linux : curl -fsSL https://antigravity.google/cli/install.sh | bash\n"
-        "        Windows (PS)  : irm https://antigravity.google/cli/install.ps1 | iex\n"
+        "    - 参照官方文档安装 Antigravity CLI (agy)：https://antigravity.google/docs/getting-started\n"
         "    - 安装后运行一次 `agy` 完成 Google / Gemini 账号浏览器登录即可。\n"
         "  方式 2（备选 · 全平台/服务器通用，同样覆盖分析与封面生图）：\n"
         "    - 登录 Google AI Studio (https://aistudio.google.com/apikey) 获取 GEMINI_API_KEY\n"
-        "    - 执行 init-config --gemini-key <你的Key> 写入 ~/.config/vid2wechat/.env"
+        "    - 由你自行编辑 ~/.config/vid2wechat/.env（chmod 600）填入 GEMINI_API_KEY=...，或设为环境变量"
     )
 
 

@@ -25,27 +25,23 @@ description: >-
 bash "$SKILL_RUN" doctor --json
 ```
 
-> **对话式自动写配置（免手改文件）**：当用户口头提供 Gemini Key、代理地址、搜索源偏好或可选的微信公众号 AppID/AppSecret 时，直接调用 `init-config` 安全落盘，无需让用户手动编辑隐藏文件：
+> **安全配置约束**：
+> - `init-config` 仅用于自动创建模板和写入**非敏感偏好项**（如搜索源、代理、署名）；
+> - **严禁要求用户在对话或命令行参数中粘贴 `GEMINI_API_KEY`、`WECHAT_MP_APP_SECRET` 等敏感密钥**——请引导用户自行编辑 `~/.config/vid2wechat/.env`（`chmod 600`）或通过本地环境变量设置：
 > ```bash
-> bash "$SKILL_RUN" init-config --gemini-key "..." --search-source bilibili --proxy "..."
-> bash "$SKILL_RUN" init-config --wechat-appid "wx..." --wechat-secret "..." --wechat-author "署名"
+> bash "$SKILL_RUN" init-config --search-source bilibili --proxy "http://127.0.0.1:7890"
+> bash "$SKILL_RUN" init-config --wechat-appid "wx..." --wechat-author "署名"
 > ```
 
 根据返回的 JSON 严格执行以下三条契约：
 
-1. **【强制要求】系统工具自动检测补装 + 必须具备可用 Gemini 账号**
-   - **系统基础工具自动检测与补齐**：若 `doctor --json` 显示 `dependencies.ffmpeg` / `ffprobe` / `node` 为 `false`（或 `run.sh` 提示缺少 Python >= 3.10 / `uv`），**先向用户确认一次**，随后按当前操作系统自动安装缺失项并重跑 `doctor --json`：
-     - macOS：`brew install ffmpeg node uv`（按实际缺失项安装）
-     - Ubuntu / Debian：`sudo apt-get update && sudo apt-get install -y ffmpeg nodejs`（可选 `curl -LsSf https://astral.sh/uv/install.sh | sh`）
-     - Windows：`winget install Gyan.FFmpeg OpenJS.NodeJS.LTS astral-sh.uv`
+1. **【强制要求】前置依赖检查 + 必须具备可用 Gemini 账号**
+   - **系统基础工具检查**：若 `doctor --json` 显示 `dependencies.ffmpeg` / `ffprobe` / `node` 为 `false`（或 `run.sh` 提示缺少 Python >= 3.10），先向用户报告缺失项，建议用户通过本机官方包管理器安装（macOS：`brew install ffmpeg node`；Windows：`winget install Gyan.FFmpeg OpenJS.NodeJS.LTS`；Linux：使用发行版官方包管理器安装 `ffmpeg`、`nodejs`），并在征得用户明确同意后协助或待用户装完后重跑 `doctor --json`（禁止擅自执行 `sudo` 或管道执行远程脚本）。
    - **Gemini 账号强约束（关键节点 `analyze` 与 `gen-cover` 必用）**：
      - 自动探测优先级：**本地 CLI 优先（`agy` → 已装 `gemini` CLI），未安装时回退 `GEMINI_API_KEY`**。
-     - 若 `gemini.ready_for_analyze == false` 或 `gemini.ready_for_cover == false`，**立即停止主流程并引导用户二选一补齐**：
-       1. **首选（免 Key，一次登录同时覆盖分析与封面生图）**：征得用户确认后自动安装 `agy` CLI：
-          - macOS / Linux：`curl -fsSL https://antigravity.google/cli/install.sh | bash`
-          - Windows (PowerShell)：`irm https://antigravity.google/cli/install.ps1 | iex`
-          装完后**暂停提示用户在终端运行一次 `agy` 完成 Google / Gemini 账号浏览器登录**，登录完成后重跑 `doctor --json` 验证通过即可继续。
-       2. **备选（不装 CLI / 服务器无浏览器环境）**：请用户到 Google AI Studio 获取 `GEMINI_API_KEY`，拿到后用 `init-config --gemini-key "<Key>"` 自动写入（同样全覆盖分析与封面生图）。
+     - 若 `gemini.ready_for_analyze == false` 或 `gemini.ready_for_cover == false`，**立即停止主流程并引导用户二选一自行补齐**：
+       1. **首选（免 Key，一次登录同时覆盖分析与封面生图）**：请用户参照官方页面 `https://antigravity.google/docs/getting-started` 安装 `agy` CLI，并在终端运行一次 `agy` 完成 Google / Gemini 账号登录，完成后重跑 `doctor --json` 验证通过。
+       2. **备选（不装 CLI / 服务器无浏览器环境）**：请用户登录 Google AI Studio (`https://aistudio.google.com/apikey`) 获取 `GEMINI_API_KEY`，并**由用户本人自行写入 `~/.config/vid2wechat/.env`（或设为环境变量）**，切勿直接贴入对话或命令行参数。
      - *(宿主特例：仅当当前运行环境本身就是 **Antigravity App** 且用户明确暂不想装 `agy` CLI 也不配 Key 时，经用户确认后可跳过无头 `analyze` / `gen-cover`，改用 Antigravity 宿主原生多模态读取 `raw/wx_audio.mp3` 写 `raw/analysis.md` 并调用内置 `image-generator` 生图接 `pad-cover` 扩边。)*
      - 详见 [references/config-guide.md](references/config-guide.md)。
 

@@ -280,7 +280,7 @@ class SearchConfig:
     custom_prefix: str
     custom_cmd: str
     proxy: str
-    cookies_from_browser: str
+    cookies_file: str
 
 
 def get_search_config(workdir: Path | None = None) -> SearchConfig:
@@ -291,7 +291,7 @@ def get_search_config(workdir: Path | None = None) -> SearchConfig:
         custom_prefix=os.environ.get("SEARCH_SOURCE_PREFIX", "").strip(),
         custom_cmd=os.environ.get("SEARCH_CUSTOM_CMD", "").strip(),
         proxy=os.environ.get("YTDLP_PROXY", "").strip(),
-        cookies_from_browser=os.environ.get("YTDLP_COOKIES_FROM_BROWSER", "").strip(),
+        cookies_file=os.environ.get("YTDLP_COOKIES_FILE", "").strip(),
     )
 
 

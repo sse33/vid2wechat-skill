@@ -46,13 +46,13 @@ class UnifiedExtractor:
     def inspect(
         source_url: str,
         proxy: str = "",
-        cookies_from_browser: str = "",
+        cookies_file: str = "",
     ) -> dict[str, Any]:
         """快速探测公域媒体元数据、总时长与官方章节表（零下载媒体流）。"""
         return inspect_public_media(
             source_url=source_url,
             proxy=proxy,
-            cookies_from_browser=cookies_from_browser,
+            cookies_file=cookies_file,
         )
 
     @classmethod
@@ -69,7 +69,7 @@ class UnifiedExtractor:
         subs_only: bool = False,
         no_video: bool = False,
         proxy: str = "",
-        cookies_from_browser: str = "",
+        cookies_file: str = "",
     ) -> dict[str, Any]:
         """统一数据源提取调度入口。
         
@@ -85,7 +85,7 @@ class UnifiedExtractor:
             subs_only: 是否仅拉取/复用全量字幕并按区间切出双轨字幕（防长视频流限速）
             no_video: 是否仅抓取网页文本不下载视频
             proxy: 代理地址
-            cookies_from_browser: 浏览器 Cookie 来源
+            cookies_file: 可选 Netscape 格式 cookies.txt 文件路径
         """
         raw_dir = case_dir / "raw"
         raw_dir.mkdir(parents=True, exist_ok=True)
@@ -130,7 +130,7 @@ class UnifiedExtractor:
                 audio_only=audio_only,
                 subs_only=subs_only,
                 proxy=proxy,
-                cookies_from_browser=cookies_from_browser,
+                cookies_file=cookies_file,
                 download_sections=clean_section if effective_mode == ExtractionMode.SECTION else "",
             )
             return {

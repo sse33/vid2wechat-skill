@@ -5,14 +5,14 @@
 2. 当前选题工作目录 `./.env`
 3. 全局用户配置 `~/.config/vid2wechat/.env`（**推荐，安装脚本或首次运行 `doctor` 会自动创建并设为 `chmod 600`**，一次配置全项目通用）
 
-支持一键命令行/对话式写入配置（无需手动编辑文件）：
+支持一键命令行写入**非敏感偏好配置**（敏感密钥如 `GEMINI_API_KEY`、`WECHAT_MP_APP_SECRET` 请由你本人直接编辑 `~/.config/vid2wechat/.env` 或设为环境变量，切勿通过命令行参数传递）：
 ```bash
-# 自动创建配置目录与模板（已有文件不会覆盖）
+# 自动创建配置目录与模板（已有文件不会覆盖，权限自动设为 chmod 600）
 bash "<SKILL_DIR>/scripts/run.sh" init-config
 
-# 按需写入指定字段（如 Gemini Key、切换国内搜索源、代理、可选公众号凭据）
-bash "<SKILL_DIR>/scripts/run.sh" init-config --gemini-key "AIzaSy..." --search-source bilibili
-bash "<SKILL_DIR>/scripts/run.sh" init-config --wechat-appid "wx..." --wechat-secret "..." --wechat-author "署名"
+# 按需写入非敏感偏好项（如切换国内搜索源、代理、可选公众号 AppID 与默认署名）
+bash "<SKILL_DIR>/scripts/run.sh" init-config --search-source bilibili --proxy "http://127.0.0.1:7890"
+bash "<SKILL_DIR>/scripts/run.sh" init-config --wechat-appid "wx..." --wechat-author "署名"
 ```
 
 配置完成后，运行自检确认：
@@ -27,20 +27,12 @@ bash "<SKILL_DIR>/scripts/run.sh" doctor --check-network
 本流水线的 **多模态音视频分析（`analyze`）** 与 **AI 封面创作（`gen-cover`）** 依赖 Gemini 模型。默认策略 `GEMINI_BACKEND=auto` 按 **`agy` CLI →（静默兼容已装 `gemini` CLI）→ `GEMINI_API_KEY`** 顺序自动探测：
 
 ### 方式 A：安装并登录 `agy` CLI（首选 · 免 API Key，一站覆盖分析与封面生图）
-1. 一行安装：
-   - **macOS / Linux**：
-     ```bash
-     curl -fsSL https://antigravity.google/cli/install.sh | bash
-     ```
-   - **Windows (PowerShell)**：
-     ```powershell
-     irm https://antigravity.google/cli/install.ps1 | iex
-     ```
+1. 参照 Antigravity 官方入门文档完成 `agy` CLI 安装：[https://antigravity.google/docs/getting-started](https://antigravity.google/docs/getting-started)；
 2. 终端执行一次 `agy`，按提示完成 Google / Gemini 账号浏览器登录，验证 `agy --version` 即可。
 
 ### 方式 B：使用 `GEMINI_API_KEY`（备选 · 无桌面登录 / 服务器 / 不装 CLI 时推荐）
 1. 使用你的 Gemini 账号登录 [Google AI Studio](https://aistudio.google.com/apikey) 创建 API Key；
-2. 通过 `init-config --gemini-key "AIzaSy..."` 自动写入 `~/.config/vid2wechat/.env`（或手写如下配置）：
+2. 由你本人直接编辑 `~/.config/vid2wechat/.env`（或项目 `./.env`）填入以下内容：
    ```dotenv
    GEMINI_API_KEY=AIzaSy...
    # 如需强制走 API 模式：
@@ -107,11 +99,10 @@ SEARCH_SOURCE=bilibili
 
 若你已开通微信公众号开发接口并希望自动推送至草稿箱：
 1. 登录 [微信开发者平台](https://developers.weixin.qq.com/platform/) → `我的业务 → 公众号 → 基础信息`，获取 `AppID` 与 `AppSecret`；
-2. 将当前本机国内直连出口 IPv4（可通过 `curl --noproxy '*' -4 cip.cc` 查询）添加到「API IP 白名单」；
-3. 在 `~/.config/vid2wechat/.env` 或项目 `.env` 中填入：
+2. 在 `~/.config/vid2wechat/.env` 或项目 `.env` 中由你本人直接填入：
    ```dotenv
    WECHAT_MP_APP_ID=wx...
    WECHAT_MP_APP_SECRET=...
    WECHAT_DEFAULT_AUTHOR=你的署名
    ```
-4. 执行 `bash "<SKILL_DIR>/scripts/run.sh" publish-draft --verify-only` 验证连通性即可。
+3. 执行 `bash "<SKILL_DIR>/scripts/run.sh" publish-draft --verify-only` 验证连通性——若提示 `40164` IP 未加白名单，报错信息会直接回显微信侧识别到的本机出口 IPv4，将其填入微信开发者平台「API IP 白名单」后重试即可。

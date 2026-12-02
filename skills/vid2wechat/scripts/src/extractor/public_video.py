@@ -138,11 +138,12 @@ def _vtt_to_timestamped_text(
 def inspect_public_media(
     source_url: str,
     proxy: str = "",
-    cookies_from_browser: str = "",
+    cookies_file: str = "",
 ) -> dict:
     """快速探测远程公域媒体元信息与章节表，无需下载实际媒体文件。"""
     load_dotenv_file()
     eff_proxy = proxy or os.environ.get("YTDLP_PROXY", "").strip()
+    eff_cookies = cookies_file or os.environ.get("YTDLP_COOKIES_FILE", "").strip()
 
     base_cmd = [sys.executable, "-m", "yt_dlp", "--no-playlist"]
     node_bin = _find_node_runtime()
@@ -150,8 +151,8 @@ def inspect_public_media(
         base_cmd.extend(["--js-runtimes", f"node:{node_bin}"])
     if eff_proxy:
         base_cmd.extend(["--proxy", eff_proxy])
-    if cookies_from_browser:
-        base_cmd.extend(["--cookies-from-browser", cookies_from_browser])
+    if eff_cookies:
+        base_cmd.extend(["--cookies", eff_cookies])
 
     meta_cmd = [
         *base_cmd,
@@ -210,7 +211,7 @@ def extract_public_media(
     audio_only: bool = False,
     subs_only: bool = False,
     proxy: str = "",
-    cookies_from_browser: str = "",
+    cookies_file: str = "",
     download_sections: str = "",
 ) -> dict:
     """使用 .venv 内的 yt-dlp 拉取公域一手视频/播客源（YouTube / Bilibili / Transistor / Podcast RSS 等），
@@ -225,6 +226,7 @@ def extract_public_media(
     load_dotenv_file()
     raw_dir.mkdir(parents=True, exist_ok=True)
     eff_proxy = proxy or os.environ.get("YTDLP_PROXY", "").strip()
+    eff_cookies = cookies_file or os.environ.get("YTDLP_COOKIES_FILE", "").strip()
 
     base_cmd = [sys.executable, "-m", "yt_dlp", "--no-playlist"]
     node_bin = _find_node_runtime()
@@ -232,8 +234,8 @@ def extract_public_media(
         base_cmd.extend(["--js-runtimes", f"node:{node_bin}"])
     if eff_proxy:
         base_cmd.extend(["--proxy", eff_proxy])
-    if cookies_from_browser:
-        base_cmd.extend(["--cookies-from-browser", cookies_from_browser])
+    if eff_cookies:
+        base_cmd.extend(["--cookies", eff_cookies])
 
     sec_range = _parse_section_range(download_sections) if download_sections else None
     sec_len = (sec_range[1] - sec_range[0]) if (sec_range and sec_range[1] != float("inf")) else 0.0

@@ -111,14 +111,12 @@ def cmd_init_config(args: argparse.Namespace) -> None:
     updates: dict[str, str] = {}
     field_map = {
         "gemini_backend": "GEMINI_BACKEND",
-        "gemini_key": "GEMINI_API_KEY",
         "gemini_proxy": "GEMINI_PROXY",
         "search_source": "SEARCH_SOURCE",
         "search_prefix": "SEARCH_SOURCE_PREFIX",
         "search_cmd": "SEARCH_CUSTOM_CMD",
         "proxy": "YTDLP_PROXY",
         "wechat_appid": "WECHAT_MP_APP_ID",
-        "wechat_secret": "WECHAT_MP_APP_SECRET",
         "wechat_author": "WECHAT_DEFAULT_AUTHOR",
         "wechat_enabled": "WECHAT_PUBLISH_ENABLED",
     }
@@ -130,10 +128,7 @@ def cmd_init_config(args: argparse.Namespace) -> None:
     if updates:
         update_env_file(cfg_path, updates)
 
-    secret_keys = {"GEMINI_API_KEY", "WECHAT_MP_APP_SECRET"}
-    masked_keys = [
-        f"{k}={'***' if k in secret_keys else v}" for k, v in updates.items()
-    ]
+    summary_items = [f"{k}={v}" for k, v in updates.items()]
 
     if args.json:
         print(
@@ -152,10 +147,9 @@ def cmd_init_config(args: argparse.Namespace) -> None:
 
     action_label = "已自动创建" if created else "已定位现有"
     print(f"{action_label}配置文件（权限已设为 600）: {cfg_path}")
-    if masked_keys:
-        print("已写入配置项: " + ", ".join(masked_keys))
-    else:
-        print("如需修改配置，可直接编辑该文件或再次运行 init-config 传入 --search-source / --gemini-key / --wechat-appid 等参数。")
+    if summary_items:
+        print("已写入非敏感配置项: " + ", ".join(summary_items))
+    print("安全提示：GEMINI_API_KEY、WECHAT_MP_APP_SECRET 等敏感密钥请由你本人直接编辑该 .env 文件或通过环境变量设置，勿经命令行参数传入。")
 
 
 def cmd_doctor(args: argparse.Namespace) -> None:
@@ -284,7 +278,7 @@ def cmd_inspect_media(args: argparse.Namespace) -> None:
     info = UnifiedExtractor.inspect(
         source_url=args.url,
         proxy=args.proxy,
-        cookies_from_browser=args.cookies_from_browser,
+        cookies_file=args.cookies_file,
     )
     total_sec = info["duration_sec"]
     total_fmt = _format_sec(total_sec)
@@ -357,7 +351,7 @@ def cmd_search(args: argparse.Namespace) -> None:
         exclude_live=not args.include_live,
         enrich_top=args.enrich,
         proxy=args.proxy,
-        cookies_from_browser=args.cookies_from_browser,
+        cookies_file=args.cookies_file,
         source=eff_source,
         workdir=workdir,
     )
@@ -470,7 +464,7 @@ def cmd_extract(args: argparse.Namespace) -> None:
         subs_only=getattr(args, "subs_only", False),
         no_video=args.no_video,
         proxy=args.proxy,
-        cookies_from_browser=args.cookies_from_browser,
+        cookies_file=args.cookies_file,
     )
 
     ch = result.get("channel", "unknown")
@@ -897,7 +891,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_cfg = sub.add_parser(
         "init-config",
-        help="自动创建配置目录与 .env 文件（chmod 600），并支持以参数方式安全写入配置项",
+        help="自动创建配置目录与 .env 模板（chmod 600），并写入非敏感偏好项（敏感密钥请用户自行编辑 .env）",
     )
     p_cfg.add_argument(
         "--scope",
@@ -907,14 +901,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_cfg.add_argument("--force", action="store_true", help="覆盖重置为默认模板（慎用）")
     p_cfg.add_argument("--gemini-backend", choices=["auto", "agy", "gemini-cli", "api"], help="设置 GEMINI_BACKEND")
-    p_cfg.add_argument("--gemini-key", help="设置 GEMINI_API_KEY")
     p_cfg.add_argument("--gemini-proxy", help="设置 GEMINI_PROXY")
     p_cfg.add_argument("--search-source", choices=["youtube", "bilibili", "custom", "direct"], help="设置 SEARCH_SOURCE")
     p_cfg.add_argument("--search-prefix", help="设置 SEARCH_SOURCE_PREFIX（用于 custom 搜索源）")
     p_cfg.add_argument("--search-cmd", help="设置 SEARCH_CUSTOM_CMD（用于 custom 搜索源）")
     p_cfg.add_argument("--proxy", help="设置 YTDLP_PROXY")
     p_cfg.add_argument("--wechat-appid", help="设置 WECHAT_MP_APP_ID（可选）")
-    p_cfg.add_argument("--wechat-secret", help="设置 WECHAT_MP_APP_SECRET（可选）")
     p_cfg.add_argument("--wechat-author", help="设置 WECHAT_DEFAULT_AUTHOR（可选）")
     p_cfg.add_argument("--wechat-enabled", choices=["true", "false"], help="显式开关 WECHAT_PUBLISH_ENABLED")
     p_cfg.add_argument("--json", action="store_true", help="以 JSON 输出配置结果")
@@ -923,7 +915,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_insp = sub.add_parser("inspect-media", help="快速探测公域音视频元数据与章节表（零下载媒体流）")
     p_insp.add_argument("--url", required=True, help="公域视频或音频 URL")
     p_insp.add_argument("--proxy", default="", help="可选代理地址（也可在 .env 配置 YTDLP_PROXY）")
-    p_insp.add_argument("--cookies-from-browser", default="", help="可选从浏览器读取 Cookie（如 chrome）")
+    p_insp.add_argument("--cookies-file", default="", help="可选 Netscape 格式 cookies.txt 路径（不读取浏览器数据库）")
     p_insp.set_defaults(func=cmd_inspect_media)
 
     p_srch = sub.add_parser(
@@ -953,7 +945,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_srch.add_argument("--pick", type=int, default=0, help="配合 --case 使用：自动将第 N 条结果 URL 写入 case.json")
     p_srch.add_argument("--include-live", action="store_true", help="保留正在直播中的流（默认自动排除）")
     p_srch.add_argument("--proxy", default="", help="可选代理地址")
-    p_srch.add_argument("--cookies-from-browser", default="", help="可选从浏览器读取 Cookie")
+    p_srch.add_argument("--cookies-file", default="", help="可选 Netscape 格式 cookies.txt 路径")
     p_srch.set_defaults(func=cmd_search)
 
     p_init = sub.add_parser("init-case", help="初始化一个新的视频转文章选题目录")
@@ -976,7 +968,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ext.add_argument("--subs-only", action="store_true", help="仅拉取/复用全量字幕并切出区间双轨字幕")
     p_ext.add_argument("--no-video", action="store_true", help="仅抓取公众号网页文本与线索，不下载视频")
     p_ext.add_argument("--proxy", default="", help="可选代理地址")
-    p_ext.add_argument("--cookies-from-browser", default="", help="可选从浏览器读取 Cookie")
+    p_ext.add_argument("--cookies-file", default="", help="可选 Netscape 格式 cookies.txt 路径")
     p_ext.set_defaults(func=cmd_extract)
 
     p_slc = sub.add_parser("slice-audio", help="无损切分轻量 MP3 音频片段用于秒级时间轴二次校准")
